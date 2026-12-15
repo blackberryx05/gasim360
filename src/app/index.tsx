@@ -1,126 +1,58 @@
-
 import React, { useState, useEffect } from 'react';
-
-import {
-    StyleSheet,
-    View,
-    ActivityIndicator,
-} from 'react-native';
-
+import { StyleSheet, View, ActivityIndicator } from 'react-native';
 import { supabase } from '../../lib/supabase';
-
 import AuthScreen from '../../screens/AuthScreen';
 import DashboardScreen from '../../screens/DashboardScreen';
 
-
-// ============================================================
-// COMPONENTE PRINCIPAL
-// ============================================================
-
 export default function Page() {
+  const [session, setSession] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-    // Estado de autenticación
+  useEffect(() => {
+    // Comprobación inicial de sesión de forma segura
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setLoading(false);
+    }).catch(() => {
+      setLoading(false);
+    });
 
-    const [session, setSession] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      setLoading(false);
+    });
 
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
 
-    // ========================================================
-    // ESCUCHAR CAMBIOS DE AUTENTICACIÓN
-    // ========================================================
+  if (loading) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator size="large" color="#0284C7" />
+      </View>
+    );
+  }
 
-    useEffect(() => {
-
-        // Consultar sesión existente
-
-        supabase.auth.getSession().then(({ data: { session } }) => {
-
-            setSession(session);
-            setLoading(false);
-
-        });
-
-
-        // Escuchar cambios de sesión
-
-        const { data: authListener } =
-            supabase.auth.onAuthStateChange((_event, session) => {
-
-                setSession(session);
-                setLoading(false);
-
-            });
-
-
-        // Limpiar suscripción
-
-        return () => {
-
-            authListener.subscription.unsubscribe();
-
-        };
-
-    }, []);
-
-
-    // ========================================================
-    // PANTALLA DE CARGA
-    // ========================================================
-
-    if (loading) {
-
-        return (
-
-            <View style={styles.loadingContainer}>
-
-                <ActivityIndicator
-                    size="large"
-                    color="#38BDF8"
-                />
-
-            </View>
-
-        );
-
-    }
-
-
-    // ========================================================
-    // CONTROL DE NAVEGACIÓN
-    // ========================================================
-
-    // Si no existe sesión, mostrar autenticación.
-
-    if (!session) {
-
-        return <AuthScreen />;
-
-    }
-
-
-    // Si existe sesión, mostrar el Dashboard.
-
-    return <DashboardScreen session={session} />;
-
+  return (
+    <View style={styles.mainContainer}>
+      {session ? <DashboardScreen session={session} /> : <AuthScreen />}
+    </View>
+  );
 }
 
-
-// ============================================================
-// ESTILOS
-// ============================================================
-
 const styles = StyleSheet.create({
-
-    loadingContainer: {
-
-        flex: 1,
-
-        backgroundColor: '#0F172A',
-
-        justifyContent: 'center',
-
-        alignItems: 'center',
-
-    },
-
+  mainContainer: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#0F172A',
+  },
+  centered: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });
